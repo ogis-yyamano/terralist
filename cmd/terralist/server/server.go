@@ -186,6 +186,7 @@ func (s *Command) run() error {
 
 	userConfig := server.UserConfig{ //nolint:forcetypeassert
 		LogLevel:                   flags[LogLevelFlag].(*cli.StringFlag).Value,
+		LogUserEmail:               flags[LogUserEmailFlag].(*cli.BoolFlag).Value,
 		Port:                       flags[PortFlag].(*cli.IntFlag).Value,
 		MetricsPort:                flags[MetricsPortFlag].(*cli.IntFlag).Value,
 		URL:                        flags[URLFlag].(*cli.StringFlag).Value,
@@ -403,6 +404,7 @@ func (s *Command) run() error {
 			IdPSSOCertificate:            idpSSOCertificateFlag.Value,
 			NameAttribute:                nameAttributeFlag.Value,
 			EmailAttribute:               emailAttributeFlag.Value,
+			LogUserEmail:                 userConfig.LogUserEmail,
 			GroupsAttribute:              groupsAttributeFlag.Value,
 			CertFile:                     certFileFlag.Value,
 			KeyFile:                      keyFileFlag.Value,

@@ -144,9 +144,21 @@ func newEnforcer(adapter persist.Adapter, defaultRoleName string) (*Enforcer, er
 	}, nil
 }
 
-// withRoles returns the subjects together with the roles assigned to them, or
-// the default role if none is assigned.
-func (e *Enforcer) withRoles(subjects []string) []string {
+// loggable returns the subject as it can be written to the logs: the email of the
+// user is replaced with a placeholder.
+func loggable(user auth.User, subject string) string {
+	if subject != "" && subject == user.Email && subject != user.Name {
+		return "(email)"
+	}
+
+	return subject
+}
+
+// withRoles returns the subjects of the user together with the roles assigned to
+// them, or the default role if none is assigned.
+func (e *Enforcer) withRoles(user auth.User) []string {
+	subjects := identitySubjects(user)
+
 	var roles []string
 
 	for _, subject := range subjects {
@@ -157,7 +169,7 @@ func (e *Enforcer) withRoles(subjects []string) []string {
 		userRoles, err := e.enforcer.GetRolesForUser(subject)
 
 		if err != nil {
-			log.Warn().Strs("subjects", subjects).Str("subject", subject).Err(err).Msg("Failed to get roles for user")
+			log.Warn().Str("user", user.Name).Str("subject", loggable(user, subject)).Err(err).Msg("Failed to get roles for user")
 			continue
 		}
 
@@ -172,10 +184,11 @@ func (e *Enforcer) withRoles(subjects []string) []string {
 	return lo.Uniq(slices.Concat(subjects, roles))
 }
 
-// enforce checks if the subject is allowed to perform the action on the resource and object.
-func (e *Enforcer) enforce(subjects []string, resource, object, action string) bool {
+// enforce checks if the user is allowed to perform the action on the resource and object.
+func (e *Enforcer) enforce(user auth.User, resource, object, action string) bool {
 	logger := log.With().
-		Strs("subjects", subjects).
+		Str("user", user.Name).
+		Strs("groups", user.Groups).
 		Str("resource", resource).
 		Str("action", action).
 		Logger()
@@ -185,10 +198,10 @@ func (e *Enforcer) enforce(subjects []string, resource, object, action string) b
 	// enforced here across all of them: a deny reached through any subject
 	// overrides an allow reached through another.
 	allowed := false
-	for _, subject := range e.withRoles(subjects) {
+	for _, subject := range e.withRoles(user) {
 		ok, explain, err := e.enforcer.EnforceEx(subject, resource, action, object)
 		if err != nil {
-			logger.Warn().Str("subject", subject).Err(err).Msg("Failed to enforce policy")
+			logger.Warn().Str("subject", loggable(user, subject)).Err(err).Msg("Failed to enforce policy")
 			return false
 		}
 
@@ -200,7 +213,11 @@ func (e *Enforcer) enforce(subjects []string, resource, object, action string) b
 		// A denied request explains itself with the matched deny policy,
 		// while a request with no matching policy has no explanation.
 		if len(explain) > 0 && explain[len(explain)-1] == EffectDeny {
-			logger.Debug().Str("subject", subject).Strs("policy", explain).Msg("Denied by policy")
+			// The first field of a policy is its subject. The slice belongs to the
+			// enforcer, so the subject is replaced in a copy.
+			explain = slices.Clone(explain)
+			explain[0] = loggable(user, explain[0])
+			logger.Debug().Str("subject", loggable(user, subject)).Strs("policy", explain).Msg("Denied by policy")
 			return false
 		}
 	}
@@ -306,9 +323,7 @@ func (e *Enforcer) Protect(subject auth.User, resource, action, object string) e
 		return nil
 	}
 
-	subjects := identitySubjects(subject)
-
-	if ok := e.enforce(subjects, resource, object, action); !ok {
+	if ok := e.enforce(subject, resource, object, action); !ok {
 		log.Debug().
 			Str("user", subject.String()).
 			Str("resource", resource).

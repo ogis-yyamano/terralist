@@ -13,7 +13,9 @@ import (
 
 var redactedQueryParams = []string{"token", "code"}
 
-func Logger() gin.HandlerFunc {
+// Logger logs every request with the user who made it. The email of the user is
+// included only if logUserEmail is true.
+func Logger(logUserEmail bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		t := time.Now()
 
@@ -47,7 +49,7 @@ func Logger() gin.HandlerFunc {
 		if name := c.GetString("userName"); name != "" {
 			e = e.Str("user", name)
 		}
-		if email := c.GetString("userEmail"); email != "" {
+		if email := c.GetString("userEmail"); logUserEmail && email != "" {
 			e = e.Str("user_email", email)
 		}
 

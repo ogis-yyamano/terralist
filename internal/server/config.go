@@ -2,6 +2,7 @@ package server
 
 type UserConfig struct {
 	LogLevel                   string `mapstructure:"log-level"`
+	LogUserEmail               bool   `mapstructure:"log-user-email"`
 	Port                       int    `mapstructure:"port"`
 	MetricsPort                int    `mapstructure:"metrics-port"`
 	URL                        string `mapstructure:"url"`

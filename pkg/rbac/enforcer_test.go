@@ -1,13 +1,17 @@
 package rbac
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"terralist/pkg/auth"
 
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 	. "github.com/smartystreets/goconvey/convey"
 )
 
@@ -461,5 +465,33 @@ p, role:anonymous, modules, get, public/*, allow
 				t.Fatalf("expected access to be denied, got: %v", err)
 			}
 		})
+	}
+}
+
+func TestProtect_DoesNotLogEmail(t *testing.T) {
+	enforcer, err := NewEnforcerFromString("p, alice@example.com, modules, get, *, deny", "readonly")
+	if err != nil {
+		t.Fatalf("could not create the enforcer: %v", err)
+	}
+
+	var buf bytes.Buffer
+	previous := log.Logger
+	log.Logger = zerolog.New(&buf).Level(zerolog.DebugLevel)
+	t.Cleanup(func() { log.Logger = previous })
+
+	user := auth.User{Name: "a1b2c3d4", Email: "alice@example.com"}
+
+	// The second request checks that hiding the email did not change the policy.
+	for range 2 {
+		if err := enforcer.Protect(user, ResourceModules, ActionGet, "acme/vpc/aws"); !errors.Is(err, ErrUnauthorizedSubject) {
+			t.Fatalf("expected access to be denied, got: %v", err)
+		}
+	}
+
+	if !strings.Contains(buf.String(), "Denied by policy") || !strings.Contains(buf.String(), user.Name) {
+		t.Fatalf("expected the denied request to be logged with the user name, got: %s", buf.String())
+	}
+	if strings.Contains(buf.String(), user.Email) {
+		t.Fatalf("expected no email in the logs, got: %s", buf.String())
 	}
 }

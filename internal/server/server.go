@@ -93,7 +93,7 @@ func NewServer(userConfig UserConfig, config Config) (*Server, error) {
 
 	router := gin.New()
 	router.Use(handlers.PrometheusMetrics(metricsRegistry))
-	router.Use(handlers.Logger())
+	router.Use(handlers.Logger(userConfig.LogUserEmail))
 	router.Use(gin.Recovery())
 
 	// Parse host URL
@@ -277,7 +277,7 @@ func NewServer(userConfig UserConfig, config Config) (*Server, error) {
 				if err != nil {
 					log.Error().
 						Err(err).
-						Str("user", userDetails.Email).
+						Str("user", userDetails.Name).
 						Msg("SAML ACS: failed to fetch session")
 
 					ctx.Redirect(http.StatusFound, redirectWithError(
@@ -299,7 +299,7 @@ func NewServer(userConfig UserConfig, config Config) (*Server, error) {
 				if err := config.Store.Save(ctx.Request, ctx.Writer, sess); err != nil {
 					log.Error().
 						Err(err).
-						Str("user", userDetails.Email).
+						Str("user", userDetails.Name).
 						Int("groups_count", len(userDetails.Groups)).
 						Msg("SAML ACS: failed to save session")
 

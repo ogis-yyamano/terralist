@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"text/template"
@@ -24,6 +25,7 @@ import (
 
 	"github.com/crewjam/saml"
 	"github.com/crewjam/saml/samlsp"
+	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 )
 
@@ -39,6 +41,7 @@ type Provider struct {
 	MetadataURL                string
 	NameAttribute              string
 	EmailAttribute             string
+	LogUserEmail               bool
 	GroupsAttribute            string
 	CertFile                   string
 	KeyFile                    string
@@ -399,7 +402,7 @@ func (p *Provider) GetUserDetails(samlResponse string, user *auth.User) error {
 
 	// Debug log all extracted attributes
 	log.Debug().
-		Interface("saml_attributes", attributes).
+		Interface("saml_attributes", p.loggableAttributes(attributes)).
 		Int("attribute_count", len(attributes)).
 		Msg("Extracted SAML attributes from assertion")
 
@@ -410,7 +413,7 @@ func (p *Provider) GetUserDetails(samlResponse string, user *auth.User) error {
 			Str("request_id", requestID).
 			Str("assertion_id", assertion.ID).
 			Str("source", "attribute_mapping").
-			Str("subject", assertion.Subject.NameID.Value).
+			Func(p.logEmailFields(assertion.Subject.NameID.Value, "")).
 			Str("issuer", assertion.Issuer.Value).
 			Msg("SAML authentication failed: failed to map attributes")
 		// Attribute errors are safe to expose (e.g., "name attribute not found")
@@ -433,9 +436,8 @@ func (p *Provider) GetUserDetails(samlResponse string, user *auth.User) error {
 	log.Info().
 		Str("request_id", requestID).
 		Str("assertion_id", assertion.ID).
-		Str("subject", assertion.Subject.NameID.Value).
+		Func(p.logEmailFields(assertion.Subject.NameID.Value, user.Email)).
 		Str("issuer", assertion.Issuer.Value).
-		Str("user_email", user.Email).
 		Str("user_name", user.Name).
 		Time("issue_instant", assertion.IssueInstant).
 		Time("not_before", notBefore).
@@ -1118,6 +1120,38 @@ func (p *Provider) resolveNameAttribute(attributes map[string][]string) (string,
 	}
 
 	return "", fmt.Errorf("name attribute not found in SAML response")
+}
+
+// logEmailFields adds the subject and the email of the user to a log message. The
+// subject is often an email too, so both are left out if LogUserEmail is false.
+func (p *Provider) logEmailFields(subject, email string) func(e *zerolog.Event) {
+	return func(e *zerolog.Event) {
+		if !p.LogUserEmail {
+			return
+		}
+
+		e.Str("subject", subject)
+		if email != "" {
+			e.Str("user_email", email)
+		}
+	}
+}
+
+// loggableAttributes returns the attributes as they can be written to the logs.
+// Any of them can hold an email, so only their names are kept if LogUserEmail is
+// false.
+func (p *Provider) loggableAttributes(attributes map[string][]string) any {
+	if p.LogUserEmail {
+		return attributes
+	}
+
+	names := make([]string, 0, len(attributes))
+	for name := range attributes {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+
+	return names
 }
 
 // mapAttributesToUser maps SAML attributes to the user struct.

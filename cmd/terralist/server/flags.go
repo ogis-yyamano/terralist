@@ -7,7 +7,8 @@ const (
 
 	PortFlag = "port"
 
-	LogLevelFlag = "log-level"
+	LogLevelFlag     = "log-level"
+	LogUserEmailFlag = "log-user-email"
 
 	URLFlag = "url"
 
@@ -164,6 +165,11 @@ var flags = map[string]cli.Flag{
 		Description:  "The log level.",
 		Choices:      []string{"trace", "debug", "info", "warn", "error"},
 		DefaultValue: "info",
+	},
+
+	LogUserEmailFlag: &cli.BoolFlag{
+		Description:  "Include the email of the authenticated user in the logs.",
+		DefaultValue: true,
 	},
 
 	URLFlag: &cli.StringFlag{

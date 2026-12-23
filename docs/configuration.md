@@ -42,6 +42,20 @@ The log level.
 | cli | `--log-level` |
 | env | `TERRALIST_LOG_LEVEL` |
 
+### `log-user-email`
+
+Include the email of the authenticated user in the logs, as `user_email`. Set it to `false` if your logs must not contain email addresses. For SAML, this also leaves out the subject (`NameID`) and the attribute values, because they often contain an email address.
+
+The name of the user is always logged. Its value depends on the authentication provider: for example, it is the `sub` claim for OIDC, and the name attribute for SAML. If your provider uses an email address as the name, it is still logged. SQL statements, logged only when `log-level` is `debug` or `trace`, can also contain email addresses.
+
+| Name | Value |
+| --- | --- |
+| type | bool |
+| required | no |
+| default | `true` |
+| cli | `--log-user-email` |
+| env | `TERRALIST_LOG_USER_EMAIL` |
+
 ### `port`
 
 The port to bind to.

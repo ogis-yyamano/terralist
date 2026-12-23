@@ -301,7 +301,7 @@ func (c *DefaultMirrorController) autoCreate(ctx *gin.Context, hostname, namespa
 		return false
 	}
 
-	log.Info().Str("hostname", hostname).Str("namespace", namespace).Str("owner", user.Email).Msg("Created an authority for an upstream namespace.")
+	log.Info().Str("hostname", hostname).Str("namespace", namespace).Str("user", user.Name).Msg("Created an authority for an upstream namespace.")
 
 	return true
 }

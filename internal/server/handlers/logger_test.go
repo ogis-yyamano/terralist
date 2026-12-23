@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func logRequest(t *testing.T, method, target string, authenticate gin.HandlerFunc) map[string]any {
+func logRequest(t *testing.T, logUserEmail bool, method, target string, authenticate gin.HandlerFunc) map[string]any {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 
@@ -23,7 +23,7 @@ func logRequest(t *testing.T, method, target string, authenticate gin.HandlerFun
 	t.Cleanup(func() { log.Logger = previous })
 
 	router := gin.New()
-	router.Use(Logger())
+	router.Use(Logger(logUserEmail))
 	router.Any("/*path", authenticate, func(c *gin.Context) {
 		c.Status(http.StatusOK)
 	})
@@ -36,7 +36,7 @@ func logRequest(t *testing.T, method, target string, authenticate gin.HandlerFun
 }
 
 func TestLogger_IncludesAuthenticatedUser(t *testing.T) {
-	entry := logRequest(t, http.MethodDelete, "/v1/api/modules/acme/vpc/aws/1.0.0/remove", func(c *gin.Context) {
+	entry := logRequest(t, true, http.MethodDelete, "/v1/api/modules/acme/vpc/aws/1.0.0/remove", func(c *gin.Context) {
 		c.Set("userName", "apikey:1234")
 		c.Set("userEmail", "ci@example.com")
 	})
@@ -46,8 +46,18 @@ func TestLogger_IncludesAuthenticatedUser(t *testing.T) {
 	assert.Equal(t, "DELETE", entry["method"])
 }
 
+func TestLogger_OmitsUserEmailWhenDisabled(t *testing.T) {
+	entry := logRequest(t, false, http.MethodGet, "/v1/api/modules", func(c *gin.Context) {
+		c.Set("userName", "a1b2c3d4")
+		c.Set("userEmail", "user@example.com")
+	})
+
+	assert.Equal(t, "a1b2c3d4", entry["user"])
+	assert.NotContains(t, entry, "user_email")
+}
+
 func TestLogger_OmitsUserForAnonymousRequests(t *testing.T) {
-	entry := logRequest(t, http.MethodGet, "/v1/modules/acme/vpc/aws/versions", func(c *gin.Context) {})
+	entry := logRequest(t, true, http.MethodGet, "/v1/modules/acme/vpc/aws/versions", func(c *gin.Context) {})
 
 	assert.NotContains(t, entry, "user")
 	assert.NotContains(t, entry, "user_email")
@@ -75,7 +85,7 @@ func TestLogger_RedactsCredentialQueryParams(t *testing.T) {
 
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			entry := logRequest(t, http.MethodGet, tt.target, func(c *gin.Context) {})
+			entry := logRequest(t, true, http.MethodGet, tt.target, func(c *gin.Context) {})
 
 			assert.Equal(t, tt.want, entry["path"])
 		})

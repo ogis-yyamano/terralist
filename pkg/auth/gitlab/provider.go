@@ -90,7 +90,7 @@ func (p *Provider) GetUserDetails(code string, user *auth.User) error {
 	rawGroups, ok := userdata["groups"].([]any)
 	if !ok {
 		log.Error().
-			Any("userdata", userdata).
+			Any("groups", userdata["groups"]).
 			Msg("expected user groups to be a slice, but it wasn't")
 
 		return fmt.Errorf("user data has no groups, cannot check user membership")
@@ -100,7 +100,7 @@ func (p *Provider) GetUserDetails(code string, user *auth.User) error {
 		userGroups[n], ok = group.(string)
 		if !ok {
 			log.Error().
-				Any("userdata", userdata).
+				Any("groups", userdata["groups"]).
 				Msg("expected user groups to be a slice of string, but it wasn't")
 
 			return fmt.Errorf("user data has no groups, cannot check user membership")

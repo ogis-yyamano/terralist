@@ -38,6 +38,9 @@ type Config struct {
 	// Defaults to common SAML attribute names if not specified.
 	EmailAttribute string
 
+	// LogUserEmail includes the email of the user in the log messages.
+	LogUserEmail bool
+
 	// GroupsAttribute is the SAML attribute name that contains the user's groups.
 	// This is optional and used for RBAC group mapping.
 	GroupsAttribute string

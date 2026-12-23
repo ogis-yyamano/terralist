@@ -43,11 +43,11 @@ func (u *User) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// String describes the user for log messages, so it leaves the email out.
 func (u User) String() string {
 	return fmt.Sprintf(
-		"User{Name: %v, Email: %v, Authority: %v, AuthorityID: %v, Groups: %v}",
+		"User{Name: %v, Authority: %v, AuthorityID: %v, Groups: %v}",
 		u.Name,
-		u.Email,
 		u.Authority,
 		u.AuthorityID,
 		strings.Join(u.Groups, ","),

@@ -50,7 +50,7 @@ func (e *Enforcer) policiesOf(user auth.User) ([]auth.Policy, error) {
 		return nil, err
 	}
 
-	subjects := e.withRoles(identitySubjects(user))
+	subjects := e.withRoles(user)
 	roles := e.enforcer.GetRoleManager()
 
 	var policies []auth.Policy

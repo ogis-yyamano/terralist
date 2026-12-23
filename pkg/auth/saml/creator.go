@@ -30,6 +30,7 @@ func (c *Creator) New(config auth.Configurator) (auth.Provider, error) {
 		MetadataURL:                  metadataURL,
 		NameAttribute:                cfg.NameAttribute,
 		EmailAttribute:               cfg.EmailAttribute,
+		LogUserEmail:                 cfg.LogUserEmail,
 		GroupsAttribute:              cfg.GroupsAttribute,
 		CertFile:                     cfg.CertFile,
 		KeyFile:                      cfg.KeyFile,
